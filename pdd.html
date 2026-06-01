@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PDD Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #fffdf8;
+    --surface2: #ede8df;
+    --border: #d8d0c4;
+    --accent: #7b1c2e;
+    --accent2: #a0522d;
+    --text: #1e1810;
+    --muted: #8a7f72;
+    --green: #2e7d5a;
+    --mono: 'Inter', sans-serif;
+    --sans: 'Inter', sans-serif;
+    --radius: 12px;
+    --status-0: #c0392b;
+    --status-1: #d4820a;
+    --status-2: #1a6fa8;
+    --status-3: #6b3fa0;
+    --status-4: #2e7d5a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; overflow-x: hidden; }
+
+  header { padding: 20px 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; flex-shrink: 0; }
+  .logo span { color: var(--accent); }
+
+  .rate-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: border-color .2s;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .rate-badge:active { border-color: var(--accent); }
+  .rate-edit-ico { font-size: 10px; opacity: .6; }
+
+  /* Rate edit modal */
+  .rate-modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.75); z-index: 200;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .rate-modal.open { display: flex; }
+  .rate-box {
+    background: var(--surface); border-radius: 16px;
+    padding: 24px 20px; width: 100%; max-width: 320px;
+    animation: fadeIn .2s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:scale(.95)} to{opacity:1;transform:scale(1)} }
+  .rate-box h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .rate-box p { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-bottom: 16px; }
+  .rate-row { display: flex; gap: 8px; }
+  .rate-row input { flex: 1; }
+  .rate-row button { padding: 11px 16px; background: var(--accent); border: none; border-radius: 8px; color: #fff; font-family: var(--sans); font-weight: 700; font-size: 14px; cursor: pointer; }
+  .rate-hint { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 10px; text-align: center; }
+
+  .tabs { display: flex; gap: 4px; padding: 16px 16px 0; }
+  .tab { flex: 1; padding: 10px; border: none; border-radius: 8px; font-family: var(--sans); font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s; background: var(--surface); color: var(--muted); }
+  .tab.active { background: var(--accent); color: #fff; }
+
+  .panel { display: none; padding: 16px; }
+  .panel.active { display: block; }
+
+  .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 800; line-height: 1; }
+  .stat-label { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: var(--mono); text-transform: uppercase; }
+
+  .add-btn { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: var(--sans); font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 16px; transition: opacity .2s; }
+  .add-btn:active { opacity: .8; }
+
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 100; align-items: flex-end; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px 16px 36px; width: 100%; max-height: 92vh; overflow-y: auto; animation: slideUp .25s ease; }
+  @keyframes slideUp { from{transform:translateY(60px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 4px; margin: 0 auto 16px; }
+  .modal h3 { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+
+  .field { margin-bottom: 14px; }
+  label { display: block; font-size: 11px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+  input, select, textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: var(--sans); font-size: 15px; padding: 11px 12px; outline: none; transition: border-color .2s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: none; opacity: 0.5; }
+  select option { background: var(--surface); color: var(--text); }
+  textarea { resize: none; height: 70px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .img-preview { width: 100%; height: 130px; background: var(--surface2); border: 1.5px dashed var(--border); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); font-size: 13px; font-family: var(--mono); overflow: hidden; position: relative; }
+  .img-preview img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+  .img-preview .plus { font-size: 28px; margin-bottom: 4px; color: var(--muted); }
+  .hidden { display: none !important; }
+
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .btn-cancel { padding: 13px; border: 1.5px solid var(--border); border-radius: 10px; background: none; color: var(--text); font-family: var(--sans); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-save { padding: 13px; background: var(--accent); border: none; border-radius: 10px; color: #fff; font-family: var(--sans); font-size: 15px; font-weight: 700; cursor: pointer; }
+
+  /* Order cards */
+  .orders-list { display: flex; flex-direction: column; gap: 12px; }
+  .order-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: relative; transition: transform .15s; }
+  .order-card-top { display: flex; }
+  .order-img { width: 88px; min-height: 88px; flex-shrink: 0; background: var(--surface2); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 28px; }
+  .order-img img { width: 100%; height: 100%; object-fit: cover; }
+  .order-body { padding: 10px 36px 10px 12px; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .order-name { font-size: 14px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .order-track { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .order-price { font-size: 13px; font-weight: 700; color: var(--accent2); margin-top: 4px; }
+  .order-price-uzs { font-size: 10px; font-family: var(--mono); color: var(--muted); }
+
+  .status-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .status-select { background: none; border: none; font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 0; cursor: pointer; appearance: none; -webkit-appearance: none; outline: none; }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+
+  /* dates strip */
+  .order-dates { display: flex; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--surface2); }
+  .date-item { font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .date-item span { color: var(--text); }
+
+  .del-btn { position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+  .del-btn:active { color: var(--accent); }
+  .edit-btn { position: absolute; top: 8px; right: 34px; background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+  .edit-btn:active { color: var(--accent2); }
+  .wish-edit { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.35); border: none; color: #fff; font-size: 13px; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+
+  .filter-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; scrollbar-width: none; }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .chip { flex-shrink: 0; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-family: var(--mono); border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: all .15s; white-space: nowrap; }
+  .chip.active { background: var(--surface2); border-color: var(--accent); color: var(--text); }
+
+  /* Wishlist */
+  .wish-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+  .wish-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: relative; }
+  .wish-thumb { width: 100%; aspect-ratio: 1; background: var(--surface2); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 32px; overflow: hidden; }
+  .wish-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .wish-info { padding: 10px; }
+  .wish-name { font-size: 13px; font-weight: 600; line-height: 1.3; margin-bottom: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .wish-price-cny { font-size: 15px; font-weight: 700; color: var(--accent2); }
+  .wish-price-uzs { font-size: 10px; font-family: var(--mono); color: var(--muted); margin-top: 2px; }
+  .wish-cat { font-size: 10px; font-family: var(--mono); color: var(--muted); margin-top: 6px; padding: 2px 8px; background: var(--surface2); border-radius: 20px; display: inline-block; }
+  .wish-link { display: block; margin-top: 8px; font-size: 11px; font-family: var(--mono); color: var(--accent); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wish-link:active { opacity: .7; }
+  .wish-del { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.35); border: none; color: #fff; font-size: 14px; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .uzs-display { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; font-size: 14px; color: var(--accent2); font-family: var(--mono); }
+  .uzs-label-hint { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+  .empty .ico { font-size: 40px; margin-bottom: 12px; }
+  .empty p { font-family: var(--mono); font-size: 13px; }
+
+  .total-sum { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+  .total-sum-label { font-size: 11px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; }
+  .total-sum-val { font-size: 15px; font-weight: 700; color: var(--accent2); font-family: var(--mono); }
+  .total-sum-uzs { font-size: 10px; color: var(--muted); font-family: var(--mono); text-align: right; }
+
+  .cat-tags-wrap { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; }
+  .cat-tag { display: flex; align-items: center; gap: 4px; padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; font-size: 12px; font-family: var(--mono); color: var(--text); }
+  .cat-tag-rm { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0; line-height: 1; }
+  .cat-tag-rm:active { color: var(--accent); }
+
+  .sum-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 12px; }
+  .sum-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 10px 8px; text-align: center; }
+  .sum-card--cargo { border-color: var(--status-1); }
+  .sum-card--total { border-color: var(--accent); }
+  .sum-label { font-size: 10px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+  .sum-val { font-size: 13px; font-weight: 700; font-family: var(--mono); color: var(--text); line-height: 1.2; word-break: break-all; }
+  .sum-card--cargo .sum-val { color: var(--status-1); }
+  .sum-card--total .sum-val { color: var(--accent); }
+
+  .cargo-row { font-size: 11px; font-family: var(--mono); color: var(--muted); margin-top: 2px; }
+  .cargo-row span { color: var(--status-1); font-weight: 600; }
+  .cargo-total-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+  .cargo-total-label { font-size: 11px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; }
+  .cargo-total-val { font-size: 15px; font-weight: 700; color: var(--status-1); font-family: var(--mono); }
+
+  .rate-info { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: center; padding: 8px; border-top: 1px solid var(--border); margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">PDD<span>.</span>track</div>
+  <div class="rate-badge" onclick="openRateModal()" title="Редактировать курс">
+    <span id="rateDisplay">¥1 = 1763 сум</span>
+    <span class="rate-edit-ico">✏️</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('orders',this)">📦 Заказы</button>
+  <button class="tab" onclick="switchTab('wishlist',this)">⭐ Вишлист</button>
+</div>
+
+<!-- ORDERS -->
+<div class="panel active" id="panel-orders">
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-num" id="stat-total">0</div>
+      <div class="stat-label">Всего</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--accent2)" id="stat-transit">0</div>
+      <div class="stat-label">В пути</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--green)" id="stat-arrived">0</div>
+      <div class="stat-label">Получено</div>
+    </div>
+  </div>
+
+  <div class="sum-row" id="sumRow" style="display:none">
+    <div class="sum-card">
+      <div class="sum-label">Товары</div>
+      <div class="sum-val" id="sumGoods">—</div>
+    </div>
+    <div class="sum-card sum-card--cargo">
+      <div class="sum-label">Карго</div>
+      <div class="sum-val" id="sumCargo">—</div>
+    </div>
+    <div class="sum-card sum-card--total">
+      <div class="sum-label">Всего</div>
+      <div class="sum-val" id="sumTotal">—</div>
+    </div>
+  </div>
+  <div class="filter-bar" id="orderFilter">
+    <div class="chip active" onclick="filterOrders('all',this)">Все</div>
+    <div class="chip" onclick="filterOrders('0',this)">Едет на склад</div>
+    <div class="chip" onclick="filterOrders('1',this)">На складе</div>
+    <div class="chip" onclick="filterOrders('2',this)">В пути</div>
+    <div class="chip" onclick="filterOrders('3',this)">Прибыл</div>
+    <div class="chip" onclick="filterOrders('4',this)">Получено</div>
+  </div>
+
+  <button class="add-btn" onclick="openModal('order')">+ Добавить заказ</button>
+  <div class="orders-list" id="ordersList"></div>
+</div>
+
+<!-- WISHLIST -->
+<div class="panel" id="panel-wishlist">
+  <div class="filter-bar" id="catFilter">
+    <div class="chip active" onclick="filterWish('all',this)">Все</div>
+  </div>
+  <button class="add-btn" onclick="openModal('wish')">+ Добавить в вишлист</button>
+  <div class="total-sum" id="wishTotalBlock" style="display:none">
+    <div>
+      <div class="total-sum-label">Итого вишлист</div>
+      <div class="total-sum-uzs" id="wishTotalUZS"></div>
+    </div>
+    <div class="total-sum-val" id="wishTotalCNY"></div>
+  </div>
+  <div class="wish-grid" id="wishGrid"></div>
+</div>
+
+<!-- MODAL: RATE EDIT -->
+<div class="rate-modal" id="rateModal" onclick="if(event.target===this)closeRateModal()">
+  <div class="rate-box">
+    <h3>Курс ¥ → сум</h3>
+    <p>Вишлист пересчитается автоматически.<br>Цены в заказах зафиксированы.</p>
+    <div class="rate-row">
+      <input type="number" id="rateInput" placeholder="1763">
+      <button onclick="applyRate()">Сохранить</button>
+    </div>
+    <div class="rate-hint" id="rateHint"></div>
+  </div>
+</div>
+
+<!-- MODAL: ORDER -->
+<div class="overlay" id="modalOrder">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3 id="orderModalTitle">Новый заказ</h3>
+    <input type="hidden" id="orderEditId">
+
+    <div class="field">
+      <label>Фото товара</label>
+      <div class="img-preview" id="orderImgPreview" onclick="document.getElementById('orderImgInput').click()">
+        <span class="plus">＋</span><span>нажмите для загрузки</span>
+      </div>
+      <input type="file" id="orderImgInput" accept="image/*" class="hidden" onchange="previewImg('orderImgInput','orderImgPreview','orderImgData')">
+      <input type="hidden" id="orderImgData">
+    </div>
+
+    <div class="field">
+      <label>Название</label>
+      <input type="text" id="orderName" placeholder="Название товара...">
+    </div>
+    <div class="field">
+      <label>Трек-код</label>
+      <input type="text" id="orderTrack" placeholder="LP123456789CN">
+    </div>
+
+    <div class="field">
+      <label>Цена (¥)</label>
+      <div class="two-col">
+        <input type="number" id="orderPriceCNY" placeholder="¥ Юань" oninput="calcOrderUZS()">
+        <div>
+          <div class="uzs-display" id="orderPriceUZS">— сум</div>
+          <div class="uzs-label-hint">≈ по курсу на сейчас</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col field">
+      <div>
+        <label>Дата заказа</label>
+        <input type="date" id="orderDateOrder">
+      </div>
+      <div>
+        <label>Дата прибытия</label>
+        <input type="date" id="orderDateArrive">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Статус</label>
+      <select id="orderStatus" onchange="toggleCargoField()">
+        <option value="0">🚚 Едет на склад</option>
+        <option value="1">🏭 На складе</option>
+        <option value="2">✈️ В пути</option>
+        <option value="3">📍 Прибыл</option>
+        <option value="4">✅ Получено</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Заметка</label>
+      <textarea id="orderNote" placeholder="Доп. информация..."></textarea>
+    </div>
+
+    <div class="field" id="cargoField" style="display:none">
+      <label>Стоимость карго (сум)</label>
+      <input type="number" id="orderCargo" placeholder="0" oninput="calcOrderTotal()">
+      <div class="uzs-label-hint" id="orderTotalHint"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('order')">Отмена</button>
+      <button class="btn-save" id="orderSaveBtn" onclick="saveOrder()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: WISH -->
+<div class="overlay" id="modalWish">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3 id="wishModalTitle">В вишлист</h3>
+    <input type="hidden" id="wishEditId">
+
+    <div class="field">
+      <label>Фото</label>
+      <div class="img-preview" id="wishImgPreview" onclick="document.getElementById('wishImgInput').click()">
+        <span class="plus">＋</span><span>нажмите для загрузки</span>
+      </div>
+      <input type="file" id="wishImgInput" accept="image/*" class="hidden" onchange="previewImg('wishImgInput','wishImgPreview','wishImgData')">
+      <input type="hidden" id="wishImgData">
+    </div>
+
+    <div class="field">
+      <label>Название</label>
+      <input type="text" id="wishName" placeholder="Название товара...">
+    </div>
+
+    <div class="field">
+      <label>Цена (¥)</label>
+      <div class="two-col">
+        <input type="number" id="wishPriceCNY" placeholder="¥ Юань" oninput="calcWishUZS()">
+        <div>
+          <div class="uzs-display" id="wishPriceUZS">— сум</div>
+          <div class="uzs-label-hint">≈ по курсу</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Ссылка (Pinduoduo)</label>
+      <input type="url" id="wishLink" placeholder="https://mobile.pinduoduo.com/...">
+    </div>
+
+    <div class="field">
+      <label>Категории</label>
+      <div class="cat-tags-wrap" id="catTagsWrap"></div>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <input type="text" id="wishCatInput" placeholder="Введите категорию..." style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();addWishCatTag()}">
+        <button type="button" onclick="addWishCatTag()" style="padding:10px 14px;background:var(--accent);border:none;border-radius:8px;color:#fff;font-weight:700;cursor:pointer;font-size:14px">+</button>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('wish')">Отмена</button>
+      <button class="btn-save" onclick="saveWish()">Сохранить</button>
+    </div>
+    <div class="rate-info">¥1 = <span id="rateInModal">1763</span> сум · <span style="color:var(--accent);cursor:pointer" onclick="closeModal('wish');openRateModal()">изменить курс</span></div>
+  </div>
+</div>
+
+<script>
+const STATUS = [
+  { label: 'Едет на склад', emoji: '🚚', color: 'var(--status-0)', prog: 10 },
+  { label: 'На складе',     emoji: '🏭', color: 'var(--status-1)', prog: 30 },
+  { label: 'В пути',        emoji: '✈️', color: 'var(--status-2)', prog: 60 },
+  { label: 'Прибыл',        emoji: '📍', color: 'var(--status-3)', prog: 85 },
+  { label: 'Получено',      emoji: '✅', color: 'var(--status-4)', prog: 100 },
+];
+
+// Rate — persisted separately so wishlist always uses latest
+let CNY_RATE = parseInt(localStorage.getItem('pdd_rate') || '1763');
+
+let orders = JSON.parse(localStorage.getItem('pdd_orders') || '[]');
+let wishes = JSON.parse(localStorage.getItem('pdd_wishes') || '[]');
+let orderFilter = 'all';
+let wishFilter  = 'all';
+
+// ── Rate UI ────────────────────────────
+function updateRateDisplay() {
+  document.getElementById('rateDisplay').childNodes[0].textContent = `¥1 = ${CNY_RATE.toLocaleString()} сум `;
+  document.getElementById('rateInModal').textContent = CNY_RATE.toLocaleString();
+}
+
+function openRateModal() {
+  document.getElementById('rateInput').value = CNY_RATE;
+  document.getElementById('rateHint').textContent = '';
+  document.getElementById('rateModal').classList.add('open');
+}
+function closeRateModal() {
+  document.getElementById('rateModal').classList.remove('open');
+}
+function applyRate() {
+  const v = parseInt(document.getElementById('rateInput').value);
+  if (!v || v < 100) { document.getElementById('rateHint').textContent = 'введите корректный курс'; return; }
+  CNY_RATE = v;
+  localStorage.setItem('pdd_rate', CNY_RATE);
+  updateRateDisplay();
+  renderWishes(); // wishlist re-renders with new rate
+  // orders do NOT re-render prices — they are frozen at save time
+  closeRateModal();
+}
+
+// ── Auto-fetch rate ────────────────────
+async function fetchRate() {
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 60,
+        messages: [{ role: 'user', content: 'Reply ONLY with JSON {"rate": NUMBER} where NUMBER is current CNY to UZS rate (1 yuan in uzbekistani som, integer). No explanation.' }]
+      })
+    });
+    const data = await res.json();
+    const txt = (data.content||[]).map(b=>b.text||'').join('');
+    const parsed = JSON.parse(txt.replace(/```json|```/g,'').trim());
+    if (parsed.rate && parsed.rate > 500) {
+      CNY_RATE = Math.round(parsed.rate);
+      localStorage.setItem('pdd_rate', CNY_RATE);
+      updateRateDisplay();
+      renderWishes();
+    }
+  } catch(e) {}
+}
+fetchRate();
+
+// ── Helpers ────────────────────────────
+function save() {
+  localStorage.setItem('pdd_orders', JSON.stringify(orders));
+  localStorage.setItem('pdd_wishes', JSON.stringify(wishes));
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+function openModal(type) {
+  resetModal(type);
+  document.getElementById('modal'+cap(type)).classList.add('open');
+}
+function closeModal(type) { document.getElementById('modal'+cap(type)).classList.remove('open'); resetModal(type); }
+function cap(s) { return s[0].toUpperCase()+s.slice(1); }
+
+function resetModal(type) {
+  if (type === 'order') {
+    ['orderName','orderTrack','orderNote','orderPriceCNY','orderDateOrder','orderDateArrive','orderCargo'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('orderStatus').value = '0';
+    document.getElementById('orderPriceUZS').textContent = '— сум';
+    document.getElementById('orderImgData').value = '';
+    document.getElementById('orderImgPreview').innerHTML = '<span class="plus">＋</span><span>нажмите для загрузки</span>';
+    document.getElementById('orderEditId').value = '';
+    document.getElementById('orderModalTitle').textContent = 'Новый заказ';
+    document.getElementById('cargoField').style.display = 'none';
+    document.getElementById('orderTotalHint').textContent = '';
+    // set today as default order date
+    document.getElementById('orderDateOrder').value = new Date().toISOString().slice(0,10);
+  } else {
+    ['wishName','wishPriceCNY','wishCatInput','wishLink'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+    document.getElementById('wishPriceUZS').textContent = '— сум';
+    document.getElementById('wishImgData').value = '';
+    document.getElementById('wishImgPreview').innerHTML = '<span class="plus">＋</span><span>нажмите для загрузки</span>';
+    document.getElementById('wishEditId').value = '';
+    document.getElementById('wishModalTitle').textContent = 'В вишлист';
+    wishCatTags = [];
+    renderCatTags();
+  }
+}
+
+function previewImg(inputId, previewId, dataId) {
+  const file = document.getElementById(inputId).files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById(dataId).value = e.target.result;
+    document.getElementById(previewId).innerHTML = `<img src="${e.target.result}" alt="">`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function fmtDate(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return d.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'2-digit' });
+}
+
+function toggleCargoField() {
+  const status = parseInt(document.getElementById('orderStatus').value);
+  document.getElementById('cargoField').style.display = status >= 1 ? 'block' : 'none';
+  calcOrderTotal();
+}
+
+function calcOrderTotal() {
+  const cny = parseFloat(document.getElementById('orderPriceCNY').value) || 0;
+  const cargo = parseFloat(document.getElementById('orderCargo').value) || 0;
+  const hint = document.getElementById('orderTotalHint');
+  if (cny > 0 && cargo > 0) {
+    const goodsUZS = Math.round(cny * CNY_RATE);
+    hint.textContent = `Товар ${goodsUZS.toLocaleString('ru-RU')} + карго ${cargo.toLocaleString('ru-RU')} = ${(goodsUZS+cargo).toLocaleString('ru-RU')} сум`;
+  } else {
+    hint.textContent = '';
+  }
+}
+
+function calcOrderUZS() {
+  const cny = parseFloat(document.getElementById('orderPriceCNY').value);
+  document.getElementById('orderPriceUZS').textContent =
+    (!isNaN(cny) && cny>0) ? Math.round(cny*CNY_RATE).toLocaleString('ru-RU')+' сум' : '— сум';
+  calcOrderTotal();
+}
+function calcWishUZS() {
+  const cny = parseFloat(document.getElementById('wishPriceCNY').value);
+  document.getElementById('wishPriceUZS').textContent =
+    (!isNaN(cny) && cny>0) ? Math.round(cny*CNY_RATE).toLocaleString('ru-RU')+' сум' : '— сум';
+}
+
+// ── Orders ─────────────────────────────
+function saveOrder() {
+  const name = document.getElementById('orderName').value.trim();
+  if (!name) { alert('Введите название'); return; }
+  const cny = parseFloat(document.getElementById('orderPriceCNY').value) || 0;
+  const cargo = parseFloat(document.getElementById('orderCargo').value) || 0;
+  const editId = document.getElementById('orderEditId').value;
+
+  if (editId) {
+    // Edit existing
+    const idx = orders.findIndex(o => o.id === parseInt(editId));
+    if (idx !== -1) {
+      orders[idx] = {
+        ...orders[idx],
+        name,
+        track: document.getElementById('orderTrack').value.trim(),
+        status: parseInt(document.getElementById('orderStatus').value),
+        note: document.getElementById('orderNote').value.trim(),
+        img: document.getElementById('orderImgData').value || orders[idx].img,
+        priceCNY: cny,
+        priceUZS: cny ? Math.round(cny * CNY_RATE) : 0,
+        rateAtSave: CNY_RATE,
+        cargo,
+        dateOrder: document.getElementById('orderDateOrder').value || orders[idx].dateOrder,
+        dateArrive: document.getElementById('orderDateArrive').value || '',
+      };
+    }
+  } else {
+    // New
+    const order = {
+      id: Date.now(),
+      name,
+      track: document.getElementById('orderTrack').value.trim(),
+      status: parseInt(document.getElementById('orderStatus').value),
+      note: document.getElementById('orderNote').value.trim(),
+      img: document.getElementById('orderImgData').value,
+      priceCNY: cny,
+      priceUZS: cny ? Math.round(cny * CNY_RATE) : 0,
+      rateAtSave: CNY_RATE,
+      cargo,
+      dateOrder: document.getElementById('orderDateOrder').value || new Date().toISOString().slice(0,10),
+      dateArrive: document.getElementById('orderDateArrive').value || '',
+    };
+    orders.unshift(order);
+  }
+  save();
+  closeModal('order');
+  renderOrders();
+  updateStats();
+}
+
+function editOrder(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  document.getElementById('orderEditId').value = id;
+  document.getElementById('orderModalTitle').textContent = 'Редактировать заказ';
+  document.getElementById('orderName').value = o.name || '';
+  document.getElementById('orderTrack').value = o.track || '';
+  document.getElementById('orderNote').value = o.note || '';
+  document.getElementById('orderPriceCNY').value = o.priceCNY || '';
+  document.getElementById('orderPriceUZS').textContent = o.priceUZS ? o.priceUZS.toLocaleString('ru-RU') + ' сум' : '— сум';
+  document.getElementById('orderStatus').value = o.status;
+  document.getElementById('orderDateOrder').value = o.dateOrder || '';
+  document.getElementById('orderDateArrive').value = o.dateArrive || '';
+  document.getElementById('orderImgData').value = o.img || '';
+  document.getElementById('orderCargo').value = o.cargo || '';
+  toggleCargoField();
+  const preview = document.getElementById('orderImgPreview');
+  if (o.img) {
+    preview.innerHTML = `<img src="${o.img}" alt="">`;
+  } else {
+    preview.innerHTML = '<span class="plus">＋</span><span>нажмите для загрузки</span>';
+  }
+  document.getElementById('modalOrder').classList.add('open');
+}
+
+function deleteOrder(id) {
+  orders = orders.filter(o=>o.id!==id);
+  save(); renderOrders(); updateStats();
+}
+
+function changeStatus(id, val) {
+  const o = orders.find(x=>x.id===id);
+  if (o) { o.status=parseInt(val); save(); renderOrders(); updateStats(); }
+}
+
+function filterOrders(f, el) {
+  orderFilter = f;
+  document.querySelectorAll('#orderFilter .chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderOrders();
+}
+
+function renderOrders() {
+  const list = document.getElementById('ordersList');
+  const filtered = (orderFilter==='all' ? orders : orders.filter(o=>o.status==orderFilter))
+    .slice().sort((a,b) => (b.dateOrder||'') > (a.dateOrder||'') ? 1 : (b.dateOrder||'') < (a.dateOrder||'') ? -1 : b.id - a.id);
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty"><div class="ico">📭</div><p>нет заказов</p></div>`;
+    document.getElementById('sumRow').style.display = 'none';
+    return;
+  }
+  // calc totals — cargo only counts for status >= 1
+  const totalUZS = filtered.reduce((s,o)=>s+(o.priceUZS||0),0);
+  const totalCargo = filtered.reduce((s,o)=> o.status >= 1 ? s+(o.cargo||0) : s, 0);
+  const grandTotal = totalUZS + totalCargo;
+
+  const sr = document.getElementById('sumRow');
+  if (totalUZS > 0 || totalCargo > 0) {
+    sr.style.display = 'grid';
+    document.getElementById('sumGoods').textContent = totalUZS > 0 ? totalUZS.toLocaleString('ru-RU')+' сум' : '—';
+    document.getElementById('sumCargo').textContent = totalCargo > 0 ? totalCargo.toLocaleString('ru-RU')+' сум' : '—';
+    document.getElementById('sumTotal').textContent = grandTotal > 0 ? grandTotal.toLocaleString('ru-RU')+' сум' : '—';
+  } else {
+    sr.style.display = 'none';
+  }
+  list.innerHTML = filtered.map(o => {
+    const s = STATUS[o.status];
+    const imgHtml = o.img
+      ? `<div class="order-img"><img src="${o.img}" alt=""></div>`
+      : `<div class="order-img">📦</div>`;
+    const priceHtml = o.priceCNY ? `
+      <div class="order-price">¥${o.priceCNY.toLocaleString()}</div>
+      <div class="order-price-uzs">${o.priceUZS.toLocaleString('ru-RU')} сум</div>
+      ${o.cargo ? `<div class="cargo-row">📦 карго: <span>${o.cargo.toLocaleString('ru-RU')} сум</span></div>` : ''}
+    ` : (o.cargo ? `<div class="cargo-row">📦 карго: <span>${o.cargo.toLocaleString('ru-RU')} сум</span></div>` : '');
+    const d1 = fmtDate(o.dateOrder);
+    const d2 = fmtDate(o.dateArrive);
+    const datesHtml = (d1||d2) ? `
+      <div class="order-dates">
+        ${d1?`<div class="date-item">📅 заказ: <span>${d1}</span></div>`:''}
+        ${d2?`<div class="date-item">🏁 прибытие: <span>${d2}</span></div>`:''}
+      </div>` : '';
+    return `
+    <div class="order-card">
+      <div class="order-card-top">
+        ${imgHtml}
+        <div class="order-body">
+          <div>
+            <div class="order-name">${o.name}</div>
+            ${o.track?`<div class="order-track">${o.track}</div>`:''}
+            ${priceHtml}
+          </div>
+          <div>
+            <div class="status-row">
+              <div class="status-dot" style="background:${s.color}"></div>
+              <select class="status-select" style="color:${s.color}" onchange="changeStatus(${o.id},this.value)">
+                ${STATUS.map((st,i)=>`<option value="${i}" ${i===o.status?'selected':''}>${st.emoji} ${st.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${s.prog}%;background:${s.color}"></div></div>
+          </div>
+        </div>
+        <button class="edit-btn" onclick="editOrder(${o.id})">✏️</button>
+        <button class="del-btn" onclick="deleteOrder(${o.id})">✕</button>
+      </div>
+      ${datesHtml}
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent   = orders.length;
+  document.getElementById('stat-transit').textContent = orders.filter(o=>o.status===2).length;
+  document.getElementById('stat-arrived').textContent = orders.filter(o=>o.status===4).length;
+}
+
+// ── Wish category tags ─────────────────
+let wishCatTags = [];
+
+function renderCatTags() {
+  const wrap = document.getElementById('catTagsWrap');
+  wrap.innerHTML = wishCatTags.map((c,i) =>
+    `<span class="cat-tag">${c}<button class="cat-tag-rm" onclick="removeWishCatTag(${i})">✕</button></span>`
+  ).join('');
+}
+
+function addWishCatTag() {
+  const inp = document.getElementById('wishCatInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!wishCatTags.includes(val)) { wishCatTags.push(val); renderCatTags(); }
+  inp.value = '';
+}
+
+function removeWishCatTag(i) {
+  wishCatTags.splice(i, 1);
+  renderCatTags();
+}
+
+// ── Wishlist ───────────────────────────
+function saveWish() {
+  const name = document.getElementById('wishName').value.trim();
+  if (!name) { alert('Введите название'); return; }
+  const cny = parseFloat(document.getElementById('wishPriceCNY').value) || 0;
+  const cats = wishCatTags.length ? wishCatTags : ['Другое'];
+  let link = document.getElementById('wishLink').value.trim();
+  if (link && !link.startsWith('http')) link = 'https://'+link;
+  const editId = document.getElementById('wishEditId').value;
+
+  if (editId) {
+    const idx = wishes.findIndex(w => w.id === parseInt(editId));
+    if (idx !== -1) {
+      wishes[idx] = {
+        ...wishes[idx],
+        name, priceCNY: cny, cats, link,
+        img: document.getElementById('wishImgData').value || wishes[idx].img,
+      };
+    }
+  } else {
+    wishes.unshift({ id: Date.now(), name, priceCNY: cny, cats, link, img: document.getElementById('wishImgData').value });
+  }
+  save();
+  closeModal('wish');
+  buildCatChips();
+  renderWishes();
+}
+
+function editWish(id) {
+  const w = wishes.find(x => x.id === id);
+  if (!w) return;
+  document.getElementById('wishEditId').value = id;
+  document.getElementById('wishModalTitle').textContent = 'Редактировать';
+  document.getElementById('wishName').value = w.name || '';
+  document.getElementById('wishPriceCNY').value = w.priceCNY || '';
+  document.getElementById('wishPriceUZS').textContent = w.priceCNY ? Math.round(w.priceCNY * CNY_RATE).toLocaleString('ru-RU') + ' сум' : '— сум';
+  // support legacy single cat field
+  wishCatTags = w.cats ? [...w.cats] : (w.cat ? [w.cat] : []);
+  renderCatTags();
+  document.getElementById('wishCatInput').value = '';
+  document.getElementById('wishLink').value = w.link || '';
+  document.getElementById('wishImgData').value = w.img || '';
+  const preview = document.getElementById('wishImgPreview');
+  if (w.img) {
+    preview.innerHTML = `<img src="${w.img}" alt="">`;
+  } else {
+    preview.innerHTML = '<span class="plus">＋</span><span>нажмите для загрузки</span>';
+  }
+  document.getElementById('modalWish').classList.add('open');
+}
+
+function deleteWish(id) {
+  wishes = wishes.filter(w=>w.id!==id);
+  save(); buildCatChips(); renderWishes();
+}
+
+function filterWish(f, el) {
+  wishFilter = f;
+  document.querySelectorAll('#catFilter .chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderWishes();
+}
+
+function buildCatChips() {
+  const cats = [...new Set(wishes.flatMap(w => w.cats || (w.cat ? [w.cat] : [])))];
+  const bar = document.getElementById('catFilter');
+  bar.innerHTML = `<div class="chip${wishFilter==='all'?' active':''}" onclick="filterWish('all',this)">Все</div>`;
+  cats.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'chip'+(wishFilter===c?' active':'');
+    d.textContent = c;
+    d.onclick = function(){ filterWish(c,this); };
+    bar.appendChild(d);
+  });
+}
+
+function renderWishes() {
+  const grid = document.getElementById('wishGrid');
+  const filtered = wishFilter==='all' ? wishes : wishes.filter(w=>(w.cats||[w.cat]).includes(wishFilter));
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:span 2"><div class="ico">✨</div><p>вишлист пуст</p></div>`;
+    document.getElementById('wishTotalBlock').style.display = 'none';
+    return;
+  }
+  // calc totals
+  const wTotalCNY = filtered.reduce((s,w)=>s+(w.priceCNY||0),0);
+  const wTotalUZS = Math.round(wTotalCNY * CNY_RATE);
+  const wtb = document.getElementById('wishTotalBlock');
+  if (wTotalCNY > 0) {
+    wtb.style.display = 'flex';
+    document.getElementById('wishTotalCNY').textContent = '¥'+wTotalCNY.toLocaleString('ru-RU');
+    document.getElementById('wishTotalUZS').textContent = wTotalUZS.toLocaleString('ru-RU')+' сум';
+  } else {
+    wtb.style.display = 'none';
+  }
+
+  // DOM-based render to avoid re-parsing heavy base64 images
+  // Build a map of existing cards by wish id
+  const existing = {};
+  grid.querySelectorAll('.wish-card[data-id]').forEach(el => { existing[el.dataset.id] = el; });
+
+  // Remove cards no longer in filtered
+  const filteredIds = new Set(filtered.map(w=>String(w.id)));
+  Object.keys(existing).forEach(id => { if (!filteredIds.has(id)) existing[id].remove(); });
+
+  // Reorder / insert cards
+  filtered.forEach((w, idx) => {
+    let card = existing[String(w.id)];
+    if (!card) {
+      card = buildWishCard(w);
+    } else {
+      updateWishCard(card, w);
+    }
+    card.dataset.id = w.id;
+    const children = grid.children;
+    if (children[idx] !== card) grid.insertBefore(card, children[idx] || null);
+  });
+}
+
+function buildWishCard(w) {
+  const card = document.createElement('div');
+  card.className = 'wish-card';
+  card.dataset.id = w.id;
+
+  // thumb
+  const thumb = document.createElement('div');
+  thumb.className = 'wish-thumb';
+  if (w.img) {
+    const img = document.createElement('img');
+    img.src = w.img;
+    img.alt = '';
+    thumb.appendChild(img);
+  } else {
+    thumb.textContent = '🛍️';
+  }
+  card.appendChild(thumb);
+
+  // info
+  const info = document.createElement('div');
+  info.className = 'wish-info';
+  card.appendChild(info);
+
+  // edit / del buttons
+  const editBtn = document.createElement('button');
+  editBtn.className = 'wish-edit';
+  editBtn.textContent = '✏️';
+  editBtn.onclick = () => editWish(w.id);
+  card.appendChild(editBtn);
+
+  const delBtn = document.createElement('button');
+  delBtn.className = 'wish-del';
+  delBtn.textContent = '✕';
+  delBtn.onclick = () => deleteWish(w.id);
+  card.appendChild(delBtn);
+
+  updateWishCard(card, w);
+  return card;
+}
+
+function updateWishCard(card, w) {
+  const info = card.querySelector('.wish-info');
+  const uzs = w.priceCNY ? Math.round(w.priceCNY*CNY_RATE).toLocaleString('ru-RU')+' сум' : '';
+  const cats = (w.cats||[w.cat]).filter(Boolean);
+  info.innerHTML = `
+    <div class="wish-name">${w.name}</div>
+    ${w.priceCNY?`<div class="wish-price-cny">¥${w.priceCNY.toLocaleString()}</div><div class="wish-price-uzs">${uzs}</div>`:''}
+    <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:6px">${cats.map(c=>`<span class="wish-cat">${c}</span>`).join('')}</div>
+    ${w.link?`<a class="wish-link" href="${w.link}" target="_blank">🔗 открыть в PDD</a>`:''}
+  `;
+  // update edit/del callbacks in case id changed (shouldn't happen but safe)
+  const editBtn = card.querySelector('.wish-edit');
+  if (editBtn) editBtn.onclick = () => editWish(w.id);
+  const delBtn = card.querySelector('.wish-del');
+  if (delBtn) delBtn.onclick = () => deleteWish(w.id);
+}
+
+// ── Init ───────────────────────────────
+updateRateDisplay();
+// set today default for order date
+document.getElementById('orderDateOrder').value = new Date().toISOString().slice(0,10);
+
+renderOrders(); updateStats();
+buildCatChips(); renderWishes();
+
+['modalOrder','modalWish'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e){
+    if (e.target===this) closeModal(id==='modalOrder'?'order':'wish');
+  });
+});
+</script>
+</body>
+</html>
